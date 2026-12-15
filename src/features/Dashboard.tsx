@@ -1,7 +1,8 @@
-import { Droplets, Dumbbell, Flame, Minus, Plus, ScanBarcode, Sparkles, UtensilsCrossed, AlertTriangle, ChevronRight, ListChecks } from 'lucide-react';
+import { Target, Droplets, Dumbbell, Flame, Minus, Plus, ScanBarcode, Sparkles, UtensilsCrossed, AlertTriangle, ChevronRight, ListChecks } from 'lucide-react';
 import { useDay, useNav, useP, useSelectedDate, useTargets } from '../hooks';
 import { useUI } from '../ui/UIContext';
-import { Bar, DateNav, Ring, Spinner, Notice } from '../ui/components';
+import { Bar, DateNav, Ring, Notice } from '../ui/components';
+import { TargetsSheet } from './Settings';
 import { fmtNutrient, formatWater, NUTRIENT_SHORT, targetProgress, type TargetKey } from '../lib/calc';
 import { formatLong } from '../lib/dates';
 import * as repo from '../db/repo';
@@ -31,10 +32,8 @@ export function Dashboard() {
   const day = useDay(date);
   const meal = guessMeal(profile.meals);
 
-  if (!targets) return <div className="center"><Spinner /></div>;
-
-  const kcal = targetProgress(day.totals.values.kcal, targets.kcal)!;
-  const water = targetProgress(day.waterMl, targets.waterMl);
+  const kcal = targets ? targetProgress(day.totals.values.kcal, targets.kcal) : null;
+  const water = targetProgress(day.waterMl, targets?.waterMl);
   const mealsLogged = new Set(day.entries.map((e) => e.meal)).size;
   const exMin = day.exercise.reduce((s, e) => s + e.durationMin, 0);
   const exKcal = day.exercise.reduce((s, e) => s + (e.kcal ?? 0), 0);
@@ -67,6 +66,7 @@ export function Dashboard() {
         </button>
       </div>
 
+      {targets && kcal ? (
       <div className="grid dash-grid">
         <div className="stack" style={{ marginTop: 0 }}>
           <section className="card" aria-label="Calories">
@@ -175,6 +175,39 @@ export function Dashboard() {
           )}
         </div>
       </div>
+      ) : (
+        <NoTargets date={date} />
+      )}
+    </div>
+  );
+}
+
+/** Shown when setup was skipped: logging works, but there is nothing to measure against yet. */
+function NoTargets({ date }: { date: string }) {
+  const ui = useUI();
+  const profile = useP();
+  const day = useDay(date);
+  const t = day.totals.values;
+  return (
+    <div className="grid dash-grid">
+      <section className="card stack" aria-label="Set your targets">
+        <div className="card-title" style={{ marginBottom: 0 }}><h2><Target size={18} color="var(--accent)" /> Set your targets</h2></div>
+        <p className="muted small">Add your calorie allowance and macro targets from your programme to see what's remaining, progress rings and weekly reports. Everything you log now is kept and will be measured once targets are set.</p>
+        <button className="btn primary block" onClick={() => ui.push(<TargetsSheet />)}><Target size={18} /> Set targets</button>
+      </section>
+      <section className="card" aria-label="Today so far">
+        <div className="card-title"><h2><Flame size={18} color="var(--kcal)" /> So far</h2></div>
+        <div className="grid-2">
+          <div className="stat"><div className="k">Calories</div><div className="v num">{Math.round(t.kcal)}<span className="small faint"> kcal</span></div></div>
+          <div className="stat"><div className="k">Protein</div><div className="v num">{fmtNutrient('protein', t.protein)}<span className="small faint"> g</span></div></div>
+          <div className="stat"><div className="k">Carbs</div><div className="v num">{fmtNutrient('carbs', t.carbs)}<span className="small faint"> g</span></div></div>
+          <div className="stat"><div className="k">Fat</div><div className="v num">{fmtNutrient('fat', t.fat)}<span className="small faint"> g</span></div></div>
+          <button className="stat" style={{ border: 0, textAlign: 'left' }} onClick={() => ui.push(<WaterSheet date={date} />)}>
+            <div className="k row" style={{ gap: 6 }}><Droplets size={14} /> Water</div><div className="v num">{formatWater(day.waterMl, profile.waterUnit)}</div>
+          </button>
+          <div className="stat"><div className="k row" style={{ gap: 6 }}><UtensilsCrossed size={14} /> Items logged</div><div className="v num">{day.entries.length}</div></div>
+        </div>
+      </section>
     </div>
   );
 }

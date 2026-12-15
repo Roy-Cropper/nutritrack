@@ -35,16 +35,17 @@ export function Onboarding() {
     setStep((s) => s + 1);
   };
 
-  const finish = async () => {
+  /** Save whatever has been entered. Skipping keeps valid parts and leaves the rest unset (0 = not set). */
+  const finish = async (skipping = false) => {
     setSaving(true);
     try {
       const now = Date.now();
-      await setTargets(draftToValues(targets), today());
-      await saveWeight(today(), fromDisplayWeight(current!, unit));
+      if (!skipping || !validateTargets(targets)) await setTargets(draftToValues(targets), today());
+      if (current && current > 0) await saveWeight(today(), fromDisplayWeight(current, unit));
       await saveProfile({
         name: name.trim() || undefined,
-        startWeightKg: fromDisplayWeight(start!, unit),
-        goalWeightKg: fromDisplayWeight(goal!, unit),
+        startWeightKg: start && start > 0 ? fromDisplayWeight(start, unit) : current && current > 0 ? fromDisplayWeight(current, unit) : 0,
+        goalWeightKg: goal && goal > 0 ? fromDisplayWeight(goal, unit) : 0,
         heightCm: height ? fromDisplayLength(height, lengthUnit) : null,
         weightUnit: unit, lengthUnit, waterUnit: 'ml', theme: 'dark', meals: DEFAULT_MEALS,
         waterQuickAdd: [250, 330, 500], onboarded: true, createdAt: now, updatedAt: now,
@@ -121,8 +122,13 @@ export function Onboarding() {
         {step > 0 && <button className="btn ghost lg" onClick={() => { setError(null); setStep(step - 1); }} aria-label="Back"><ArrowLeft size={20} /></button>}
         {step < steps - 1
           ? <button className="btn primary lg grow" onClick={next}>Continue <ArrowRight size={20} /></button>
-          : <button className="btn primary lg grow" onClick={finish} disabled={saving}><Check size={20} /> Start tracking</button>}
+          : <button className="btn primary lg grow" onClick={() => finish()} disabled={saving}><Check size={20} /> Start tracking</button>}
       </div>
+      {step < steps - 1 && (
+        <button className="btn ghost block" style={{ marginTop: 10, border: 0 }} disabled={saving} onClick={() => finish(true)}>
+          Skip for now. I'll set this up later in Settings
+        </button>
+      )}
     </div>
   );
 }

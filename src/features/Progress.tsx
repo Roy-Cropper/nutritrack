@@ -58,30 +58,32 @@ function WeightView() {
 
   if (!all) return <div className="center"><Spinner /></div>;
   const latest = all[all.length - 1];
+  const hasStart = profile.startWeightKg > 0;
+  const hasGoal = profile.goalWeightKg > 0;
   const currentKg = latest?.weightKg ?? profile.startWeightKg;
   const trendAll = smoothedTrend(all.map((w) => ({ date: w.date, value: w.weightKg })));
   const trendKg = trendAll[trendAll.length - 1] ?? currentKg;
   const changeKg = currentKg - profile.startWeightKg;
   const toGoKg = currentKg - profile.goalWeightKg;
   const losing = profile.goalWeightKg < profile.startWeightKg;
-  const totalSpan = Math.abs(profile.startWeightKg - profile.goalWeightKg);
+  const totalSpan = hasStart && hasGoal ? Math.abs(profile.startWeightKg - profile.goalWeightKg) : 0;
   const progressed = totalSpan > 0 ? Math.max(0, Math.min(1, (losing ? profile.startWeightKg - currentKg : currentKg - profile.startWeightKg) / totalSpan)) : 0;
   const fmt = (kg: number) => `${round(toDisplayWeight(kg, unit), 1)} ${unit}`;
   const goalDisp = round(toDisplayWeight(profile.goalWeightKg, unit), 1);
-  const ys = data.flatMap((d) => [d.weight, d.trend]).concat(range === 'all' ? [goalDisp] : []);
+  const ys = data.flatMap((d) => [d.weight, d.trend]).concat(range === 'all' && hasGoal ? [goalDisp] : []);
   const yMin = Math.floor(Math.min(...ys, Infinity) - 1);
   const yMax = Math.ceil(Math.max(...ys, -Infinity) + 1);
-  const goalInView = goalDisp >= yMin && goalDisp <= yMax;
+  const goalInView = hasGoal && goalDisp >= yMin && goalDisp <= yMax;
 
   return (
     <div className="stack">
       <div className="grid-2" style={{ gridTemplateColumns: 'repeat(auto-fit, minmax(140px, 1fr))' }}>
-        <div className="stat"><div className="k">Starting</div><div className="v num">{fmt(profile.startWeightKg)}</div></div>
-        <div className="stat"><div className="k">Current</div><div className="v num">{fmt(currentKg)}</div><div className="s">{latest ? formatDayLabel(latest.date) : 'No entries yet'}</div></div>
-        <div className="stat"><div className="k">Goal</div><div className="v num">{fmt(profile.goalWeightKg)}</div></div>
-        <div className="stat"><div className="k row" style={{ gap: 4 }}>{changeKg <= 0 ? <TrendingDown size={13} /> : <TrendingUp size={13} />} Total change</div><div className="v num">{changeKg > 0 ? '+' : ''}{fmt(changeKg)}</div></div>
-        <div className="stat"><div className="k row" style={{ gap: 4 }}><Target size={13} /> To goal</div><div className="v num">{(losing ? toGoKg <= 0 : toGoKg >= 0) ? 'Reached' : fmt(Math.abs(toGoKg))}</div><div className="s">{Math.round(progressed * 100)}% of the way</div></div>
-        <div className="stat"><div className="k">Trend weight</div><div className="v num">{fmt(trendKg)}</div><div className="s">smoothed average</div></div>
+        <div className="stat"><div className="k">Starting</div><div className="v num">{hasStart ? fmt(profile.startWeightKg) : '—'}</div>{!hasStart && <div className="s">Set in Settings</div>}</div>
+        <div className="stat"><div className="k">Current</div><div className="v num">{currentKg > 0 ? fmt(currentKg) : '—'}</div><div className="s">{latest ? formatDayLabel(latest.date) : 'No entries yet'}</div></div>
+        <div className="stat"><div className="k">Goal</div><div className="v num">{hasGoal ? fmt(profile.goalWeightKg) : '—'}</div>{!hasGoal && <div className="s">Set in Settings</div>}</div>
+        <div className="stat"><div className="k row" style={{ gap: 4 }}>{changeKg <= 0 ? <TrendingDown size={13} /> : <TrendingUp size={13} />} Total change</div><div className="v num">{hasStart && currentKg > 0 ? `${changeKg > 0 ? '+' : ''}${fmt(changeKg)}` : '—'}</div></div>
+        <div className="stat"><div className="k row" style={{ gap: 4 }}><Target size={13} /> To goal</div><div className="v num">{!hasGoal || !(currentKg > 0) ? '—' : (losing ? toGoKg <= 0 : toGoKg >= 0) ? 'Reached' : fmt(Math.abs(toGoKg))}</div><div className="s">{totalSpan > 0 ? `${Math.round(progressed * 100)}% of the way` : '\u00a0'}</div></div>
+        <div className="stat"><div className="k">Trend weight</div><div className="v num">{all.length ? fmt(trendKg) : '—'}</div><div className="s">smoothed average</div></div>
       </div>
 
       <section className="card">

@@ -46,9 +46,9 @@ export function Settings() {
       <div className="grid two-col">
         <div className="stack" style={{ marginTop: 0 }}>
           <section className="card flush list" aria-label="You">
-            <Row icon={<User size={19} />} label="Personal information" detail={`Weights in ${profile.weightUnit} · goal ${round(toDisplayWeight(profile.goalWeightKg, profile.weightUnit), 1)} ${profile.weightUnit}`} onClick={() => ui.push(<ProfileSheet />)} />
+            <Row icon={<User size={19} />} label="Personal information" detail={profile.goalWeightKg > 0 ? `Weights in ${profile.weightUnit} · goal ${round(toDisplayWeight(profile.goalWeightKg, profile.weightUnit), 1)} ${profile.weightUnit}` : 'Starting and goal weight not set'} onClick={() => ui.push(<ProfileSheet />)} />
             <Row icon={<Target size={19} />} label="Nutrition targets" detail={current ? `${current.kcal} kcal · P ${current.protein} · C ${current.carbs} · F ${current.fat}` : 'Not set'} onClick={() => ui.push(<TargetsSheet />)} />
-            <Row icon={<Droplets size={19} />} color="var(--water)" label="Water" detail={current ? `Target ${current.waterMl} ml · quick add ${profile.waterQuickAdd.join(', ')} ml` : ''} onClick={() => ui.push(<WaterSettingsSheet />)} />
+            <Row icon={<Droplets size={19} />} color="var(--water)" label="Water" detail={`${current ? `Target ${current.waterMl} ml` : 'No target yet'} · quick add ${profile.waterQuickAdd.join(', ')} ml`} onClick={() => ui.push(<WaterSettingsSheet />)} />
             <Row icon={<Utensils size={19} />} label="Meal categories" detail={profile.meals.map((m) => m.name).join(', ')} onClick={() => ui.push(<MealsSheet />)} />
             <div className="item">
               <span className="thumb" style={{ width: 38, height: 38, borderRadius: 11, color: 'var(--sugar)' }}><Palette size={19} /></span>
@@ -87,8 +87,8 @@ function ProfileSheet() {
   const [name, setName] = useState(p.name ?? '');
   const [unit, setUnit] = useState<WeightUnit>(p.weightUnit);
   const [lengthUnit, setLengthUnit] = useState(p.lengthUnit);
-  const [start, setStart] = useState<number | null>(round(toDisplayWeight(p.startWeightKg, p.weightUnit), 1));
-  const [goal, setGoal] = useState<number | null>(round(toDisplayWeight(p.goalWeightKg, p.weightUnit), 1));
+  const [start, setStart] = useState<number | null>(p.startWeightKg > 0 ? round(toDisplayWeight(p.startWeightKg, p.weightUnit), 1) : null);
+  const [goal, setGoal] = useState<number | null>(p.goalWeightKg > 0 ? round(toDisplayWeight(p.goalWeightKg, p.weightUnit), 1) : null);
   const [height, setHeight] = useState<number | null>(p.heightCm ? round(toDisplayLength(p.heightCm, p.lengthUnit), 1) : null);
   const [err, setErr] = useState<string | null>(null);
 
@@ -103,10 +103,10 @@ function ProfileSheet() {
     setLengthUnit(u);
   };
   const save = async () => {
-    if (!(start && start > 0) || !(goal && goal > 0)) return setErr('Enter starting and goal weights.');
+    if ((start != null && !(start > 0)) || (goal != null && !(goal > 0))) return setErr('Weights must be greater than zero.');
     await repo.saveProfile({
       name: name.trim() || undefined, weightUnit: unit, lengthUnit,
-      startWeightKg: fromDisplayWeight(start, unit), goalWeightKg: fromDisplayWeight(goal, unit),
+      startWeightKg: start ? fromDisplayWeight(start, unit) : 0, goalWeightKg: goal ? fromDisplayWeight(goal, unit) : 0,
       heightCm: height ? fromDisplayLength(height, lengthUnit) : null,
     });
     ui.toast('Saved');
@@ -130,7 +130,7 @@ function ProfileSheet() {
   );
 }
 
-function TargetsSheet() {
+export function TargetsSheet() {
   const ui = useUI();
   const p = useP();
   const all = useAllTargets();
@@ -182,10 +182,16 @@ function WaterSettingsSheet() {
   const [target, setTarget] = useState<number | null>(current?.waterMl ?? null);
   const [quick, setQuick] = useState<(number | null)[]>(p.waterQuickAdd);
   const save = async () => {
-    if (!(target && target > 0)) return ui.toast('Enter a water target', { kind: 'error' });
+    if (current && !(target && target > 0)) return ui.toast('Enter a water target', { kind: 'error' });
     const q = quick.filter((v): v is number => v != null && v > 0);
     await repo.saveProfile({ waterUnit: unit, waterQuickAdd: q.length ? q : [250] });
-    if (current && current.waterMl !== target) {
+    if (!current) {
+      await repo.saveProfile({ waterUnit: unit, waterQuickAdd: q.length ? q : [250] });
+      ui.toast('Saved. Set your nutrition targets to add a water target.');
+      ui.pop();
+      return;
+    }
+    if (target && current.waterMl !== target) {
       const { id: _id, createdAt: _c, effectiveFrom: _e, ...rest } = current;
       await repo.setTargets({ ...rest, waterMl: target }, today());
     }
@@ -196,7 +202,9 @@ function WaterSettingsSheet() {
     <Sheet title="Water" footer={<button className="btn primary lg block" onClick={save}><Save size={18} /> Save</button>}>
       <div className="stack">
         <Field label="Display unit"><Segmented value={unit} onChange={setUnit} options={[{ value: 'ml', label: 'Millilitres' }, { value: 'l', label: 'Litres' }]} /></Field>
-        <Field label="Daily target"><NumberInput value={target} onChange={setTarget} suffix="ml" ariaLabel="Daily water target" /></Field>
+        {current
+          ? <Field label="Daily target"><NumberInput value={target} onChange={setTarget} suffix="ml" ariaLabel="Daily water target" /></Field>
+          : <Notice>Your water target is set together with your nutrition targets (Settings → Nutrition targets).</Notice>}
         <Field label="Quick-add buttons (ml)">
           <div className="grid-3">{[0, 1, 2].map((i) => <NumberInput key={i} value={quick[i] ?? null} onChange={(v) => setQuick((q) => { const n = [...q]; n[i] = v; return n; })} suffix="ml" ariaLabel={`Quick add ${i + 1}`} />)}</div>
         </Field>
