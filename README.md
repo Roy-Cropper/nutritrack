@@ -4,6 +4,14 @@ Private, offline-first nutrition, food diary and fitness tracker. It's a React +
 
 NutriTrack supports an existing weight-loss programme. **It never calculates or changes your targets**, and exercise calories are **never** added back to your food allowance.
 
+## Open / install
+
+**Live app: https://roy-cropper.github.io/nutritrack/**. Open it on your phone and tap **Install app** (or **Add to Home screen**). It then works offline.
+
+Or scan with your phone's camera:
+
+<img src="docs/NutriTrack-QR.png" alt="QR code linking to the NutriTrack app" width="280">
+
 ## Running
 
 ```bash
